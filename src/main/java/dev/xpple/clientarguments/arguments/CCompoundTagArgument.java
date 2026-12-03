@@ -11,26 +11,26 @@ import java.util.Arrays;
 import java.util.Collection;
 
 public class CCompoundTagArgument implements ArgumentType<CompoundTag> {
-	private static final Collection<String> EXAMPLES = Arrays.asList("{}", "{foo=bar}");
+    private static final Collection<String> EXAMPLES = Arrays.asList("{}", "{foo=bar}");
 
-	private CCompoundTagArgument() {
-	}
+    private CCompoundTagArgument() {
+    }
 
-	public static CCompoundTagArgument compoundTag() {
-		return new CCompoundTagArgument();
-	}
+    public static CCompoundTagArgument compoundTag() {
+        return new CCompoundTagArgument();
+    }
 
-	public static <S> CompoundTag getCompoundTag(final CommandContext<S> context, final String name) {
-		return context.getArgument(name, CompoundTag.class);
-	}
+    public static <S> CompoundTag getCompoundTag(final CommandContext<S> context, final String name) {
+        return context.getArgument(name, CompoundTag.class);
+    }
 
-	@Override
-	public CompoundTag parse(final StringReader stringReader) throws CommandSyntaxException {
-		return TagParser.parseCompoundAsArgument(stringReader);
-	}
+    @Override
+    public CompoundTag parse(final StringReader stringReader) throws CommandSyntaxException {
+        return TagParser.parseCompoundAsArgument(stringReader);
+    }
 
-	@Override
-	public Collection<String> getExamples() {
-		return EXAMPLES;
-	}
+    @Override
+    public Collection<String> getExamples() {
+        return EXAMPLES;
+    }
 }

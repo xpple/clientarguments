@@ -7,7 +7,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.TeamColorArgument;
 import net.minecraft.world.scores.TeamColor;
 
@@ -40,7 +40,7 @@ public class CTeamColorArgument implements ArgumentType<TeamColor> {
     }
 
     public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> contextBuilder, final SuggestionsBuilder builder) {
-        return SharedSuggestionProvider.suggest(TeamColor.VALUES.stream().map(TeamColor::getSerializedName), builder);
+        return SuggestionContext.suggest(TeamColor.VALUES.stream().map(TeamColor::getSerializedName), builder);
     }
 
     public Collection<String> getExamples() {

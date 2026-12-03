@@ -13,35 +13,35 @@ import java.util.Arrays;
 import java.util.Collection;
 
 public class CRotationArgument implements ArgumentType<CCoordinates> {
-	private static final Collection<String> EXAMPLES = Arrays.asList("0 0", "~ ~", "~-5 ~5");
-	public static final SimpleCommandExceptionType INCOMPLETE_ROTATION_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.rotation.incomplete"));
+    private static final Collection<String> EXAMPLES = Arrays.asList("0 0", "~ ~", "~-5 ~5");
+    public static final SimpleCommandExceptionType INCOMPLETE_ROTATION_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.rotation.incomplete"));
 
-	public static CRotationArgument rotation() {
-		return new CRotationArgument();
-	}
+    public static CRotationArgument rotation() {
+        return new CRotationArgument();
+    }
 
-	public static CCoordinates getRotation(final CommandContext<FabricClientCommandSource> context, final String name) {
-		return context.getArgument(name, CCoordinates.class);
-	}
+    public static CCoordinates getRotation(final CommandContext<FabricClientCommandSource> context, final String name) {
+        return context.getArgument(name, CCoordinates.class);
+    }
 
-	@Override
-	public CCoordinates parse(final StringReader stringReader) throws CommandSyntaxException {
-		int cursor = stringReader.getCursor();
-		if (!stringReader.canRead()) {
-			throw INCOMPLETE_ROTATION_EXCEPTION.createWithContext(stringReader);
-		}
-		WorldCoordinate worldCoordinate = WorldCoordinate.parseDouble(stringReader, false);
+    @Override
+    public CCoordinates parse(final StringReader stringReader) throws CommandSyntaxException {
+        int cursor = stringReader.getCursor();
+        if (!stringReader.canRead()) {
+            throw INCOMPLETE_ROTATION_EXCEPTION.createWithContext(stringReader);
+        }
+        WorldCoordinate worldCoordinate = WorldCoordinate.parseDouble(stringReader, false);
         if (!stringReader.canRead() || stringReader.peek() != ' ') {
             stringReader.setCursor(cursor);
             throw INCOMPLETE_ROTATION_EXCEPTION.createWithContext(stringReader);
         }
-		stringReader.skip();
-		WorldCoordinate worldCoordinate2 = WorldCoordinate.parseDouble(stringReader, false);
-		return new CWorldCoordinates(worldCoordinate2, worldCoordinate, new WorldCoordinate(true, 0.0));
-	}
+        stringReader.skip();
+        WorldCoordinate worldCoordinate2 = WorldCoordinate.parseDouble(stringReader, false);
+        return new CWorldCoordinates(worldCoordinate2, worldCoordinate, new WorldCoordinate(true, 0.0));
+    }
 
-	@Override
-	public Collection<String> getExamples() {
-		return EXAMPLES;
-	}
+    @Override
+    public Collection<String> getExamples() {
+        return EXAMPLES;
+    }
 }

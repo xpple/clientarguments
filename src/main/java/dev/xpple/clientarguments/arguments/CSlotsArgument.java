@@ -9,7 +9,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.commands.ParserUtils;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.SlotRange;
 import net.minecraft.world.inventory.SlotRanges;
@@ -42,7 +42,7 @@ public class CSlotsArgument implements ArgumentType<SlotRange> {
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder suggestionsBuilder) {
-        return SharedSuggestionProvider.suggest(SlotRanges.allNames(), suggestionsBuilder);
+        return SuggestionContext.suggest(SlotRanges.allNames(), suggestionsBuilder);
     }
 
     @Override

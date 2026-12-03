@@ -9,7 +9,7 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.stats.Stat;
@@ -22,56 +22,56 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public class CObjectiveCriteriaArgument implements ArgumentType<ObjectiveCriteria> {
-	private static final Collection<String> EXAMPLES = Arrays.asList("foo", "foo.bar.baz", "minecraft:foo");
-	public static final DynamicCommandExceptionType INVALID_CRITERION_EXCEPTION = new DynamicCommandExceptionType(name -> Component.translatableEscape("argument.criteria.invalid", name));
+    private static final Collection<String> EXAMPLES = Arrays.asList("foo", "foo.bar.baz", "minecraft:foo");
+    public static final DynamicCommandExceptionType INVALID_CRITERION_EXCEPTION = new DynamicCommandExceptionType(name -> Component.translatableEscape("argument.criteria.invalid", name));
 
-	private CObjectiveCriteriaArgument() {
-	}
+    private CObjectiveCriteriaArgument() {
+    }
 
-	public static CObjectiveCriteriaArgument criteria() {
-		return new CObjectiveCriteriaArgument();
-	}
+    public static CObjectiveCriteriaArgument criteria() {
+        return new CObjectiveCriteriaArgument();
+    }
 
-	public static ObjectiveCriteria getCriteria(final CommandContext<FabricClientCommandSource> context, final String name) {
-		return context.getArgument(name, ObjectiveCriteria.class);
-	}
+    public static ObjectiveCriteria getCriteria(final CommandContext<FabricClientCommandSource> context, final String name) {
+        return context.getArgument(name, ObjectiveCriteria.class);
+    }
 
-	@Override
-	public ObjectiveCriteria parse(final StringReader stringReader) throws CommandSyntaxException {
-		int cursor = stringReader.getCursor();
+    @Override
+    public ObjectiveCriteria parse(final StringReader stringReader) throws CommandSyntaxException {
+        int cursor = stringReader.getCursor();
 
-		while (stringReader.canRead() && stringReader.peek() != ' ') {
-			stringReader.skip();
-		}
+        while (stringReader.canRead() && stringReader.peek() != ' ') {
+            stringReader.skip();
+        }
 
-		String string = stringReader.getString().substring(cursor, stringReader.getCursor());
-		return ObjectiveCriteria.byName(string).orElseThrow(() -> {
-			stringReader.setCursor(cursor);
-			return INVALID_CRITERION_EXCEPTION.createWithContext(stringReader, string);
-		});
-	}
+        String string = stringReader.getString().substring(cursor, stringReader.getCursor());
+        return ObjectiveCriteria.byName(string).orElseThrow(() -> {
+            stringReader.setCursor(cursor);
+            return INVALID_CRITERION_EXCEPTION.createWithContext(stringReader, string);
+        });
+    }
 
-	@Override
-	public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
-		List<String> list = Lists.newArrayList(ObjectiveCriteria.getCustomCriteriaNames());
+    @Override
+    public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
+        List<String> list = Lists.newArrayList(ObjectiveCriteria.getCustomCriteriaNames());
 
-		for (StatType<?> statType : BuiltInRegistries.STAT_TYPE) {
-			for (var object : statType.getRegistry()) {
-				String string = this.getStatName(statType, object);
-				list.add(string);
-			}
-		}
+        for (StatType<?> statType : BuiltInRegistries.STAT_TYPE) {
+            for (var object : statType.getRegistry()) {
+                String string = this.getStatName(statType, object);
+                list.add(string);
+            }
+        }
 
-		return SharedSuggestionProvider.suggest(list, builder);
-	}
+        return SuggestionContext.suggest(list, builder);
+    }
 
-	@SuppressWarnings("unchecked")
+    @SuppressWarnings("unchecked")
     public <T> String getStatName(StatType<T> stat, Object value) {
-		return Stat.buildName(stat, (T) value);
-	}
+        return Stat.buildName(stat, (T) value);
+    }
 
-	@Override
-	public Collection<String> getExamples() {
-		return EXAMPLES;
-	}
+    @Override
+    public Collection<String> getExamples() {
+        return EXAMPLES;
+    }
 }

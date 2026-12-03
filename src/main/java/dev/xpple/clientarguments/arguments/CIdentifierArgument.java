@@ -11,23 +11,23 @@ import java.util.Arrays;
 import java.util.Collection;
 
 public class CIdentifierArgument implements ArgumentType<Identifier> {
-	private static final Collection<String> EXAMPLES = Arrays.asList("foo", "foo:bar", "012");
+    private static final Collection<String> EXAMPLES = Arrays.asList("foo", "foo:bar", "012");
 
-	public static CIdentifierArgument id() {
-		return new CIdentifierArgument();
-	}
+    public static CIdentifierArgument id() {
+        return new CIdentifierArgument();
+    }
 
-	public static Identifier getId(final CommandContext<FabricClientCommandSource> context, final String name) {
-		return context.getArgument(name, Identifier.class);
-	}
+    public static Identifier getId(final CommandContext<FabricClientCommandSource> context, final String name) {
+        return context.getArgument(name, Identifier.class);
+    }
 
-	@Override
-	public Identifier parse(final StringReader stringReader) throws CommandSyntaxException {
-		return Identifier.read(stringReader);
-	}
+    @Override
+    public Identifier parse(final StringReader stringReader) throws CommandSyntaxException {
+        return Identifier.read(stringReader);
+    }
 
-	@Override
-	public Collection<String> getExamples() {
-		return EXAMPLES;
-	}
+    @Override
+    public Collection<String> getExamples() {
+        return EXAMPLES;
+    }
 }

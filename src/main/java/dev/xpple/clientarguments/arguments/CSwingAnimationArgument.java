@@ -7,8 +7,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import dev.xpple.clientarguments.ClientArguments;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.SwingAnimationType;
 
@@ -37,9 +38,8 @@ public class CSwingAnimationArgument implements ArgumentType<SwingAnimationType>
     }
 
     public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
-        return context.getSource() instanceof SharedSuggestionProvider
-            ? SharedSuggestionProvider.suggest(Arrays.stream(VALUES).map(SwingAnimationType::getSerializedName), builder)
-            : Suggestions.empty();
+        ClientArguments.toSuggestionContext(context.getSource());
+        return SuggestionContext.suggest(Arrays.stream(VALUES).map(SwingAnimationType::getSerializedName), builder);
     }
 
     public Collection<String> getExamples() {

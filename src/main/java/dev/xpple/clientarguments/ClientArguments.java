@@ -3,16 +3,20 @@ package dev.xpple.clientarguments;
 import com.mojang.brigadier.AmbiguityConsumer;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
+import com.mojang.brigadier.context.CommandContext;
 import dev.xpple.clientarguments.arguments.CEntitySelectorOptions;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+
+import java.util.regex.Pattern;
 
 import static dev.xpple.clientarguments.arguments.CAngleArgument.*;
 import static dev.xpple.clientarguments.arguments.CBlockPosArgument.*;
@@ -36,15 +40,12 @@ import static dev.xpple.clientarguments.arguments.CNbtTagArgument.*;
 import static dev.xpple.clientarguments.arguments.CObjectiveArgument.*;
 import static dev.xpple.clientarguments.arguments.CObjectiveCriteriaArgument.*;
 import static dev.xpple.clientarguments.arguments.COperationArgument.*;
+import static dev.xpple.clientarguments.arguments.CPatternStringArgument.*;
 import static dev.xpple.clientarguments.arguments.CParticleArgument.*;
 import static dev.xpple.clientarguments.arguments.CRangeArgument.*;
 import static dev.xpple.clientarguments.arguments.CResourceArgument.*;
-import static dev.xpple.clientarguments.arguments.CResourceKeyArgument.*;
 import static dev.xpple.clientarguments.arguments.CResourceOrIdArgument.*;
-import static dev.xpple.clientarguments.arguments.CResourceOrTagArgument.getResourceOrTag;
-import static dev.xpple.clientarguments.arguments.CResourceOrTagArgument.resourceOrTag;
-import static dev.xpple.clientarguments.arguments.CResourceOrTagKeyArgument.getResourceOrTag;
-import static dev.xpple.clientarguments.arguments.CResourceOrTagKeyArgument.resourceOrTag;
+import static dev.xpple.clientarguments.arguments.CResourceOrTagArgument.*;
 import static dev.xpple.clientarguments.arguments.CResourceSelectorArgument.*;
 import static dev.xpple.clientarguments.arguments.CRotationArgument.*;
 import static dev.xpple.clientarguments.arguments.CScoreHolderArgument.*;
@@ -64,7 +65,26 @@ import static dev.xpple.clientarguments.arguments.CVec3Argument.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public class ClientArguments implements ClientModInitializer {
-    private static final DynamicCommandExceptionType STRUCTURE_INVALID_EXCEPTION = new DynamicCommandExceptionType(id -> Component.translatableEscape("commands.locate.structure.invalid", id));
+
+    public static ParseContext toParseContext(final Object source) {
+        if (source instanceof ParseContext context) {
+            return context;
+        }
+        throw new UnsupportedOperationException("Invalid context: " + source);
+    }
+
+    public static SuggestionContext toSuggestionContext(final Object source) {
+        if (source instanceof SuggestionContext context) {
+            return context;
+        }
+        throw new UnsupportedOperationException("Invalid context: " + source);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static CommandContext<? extends SuggestionContext> toSuggestionContext(final CommandContext<?> context) {
+        toSuggestionContext(context.getSource());
+        return (CommandContext<? extends SuggestionContext>) context;
+    }
 
     @Override
     public void onInitializeClient() {
@@ -86,9 +106,9 @@ public class ClientArguments implements ClientModInitializer {
                 .executes(ctx -> consume(getAngle(ctx, "angle")))))
             .then(literal("blockpos").then(argument("blockpos", blockPos())
                 .executes(ctx -> consume(getBlockPos(ctx, "blockpos")))))
-            .then(literal("blockpredicate").then(argument("blockpredicate", blockPredicate(registryAccess))
+            .then(literal("blockpredicate").then(argument("blockpredicate", blockPredicate())
                 .executes(ctx -> consume(getBlockPredicate(ctx, "blockpredicate")))))
-            .then(literal("blockstate").then(argument("blockstate", blockState(registryAccess))
+            .then(literal("blockstate").then(argument("blockstate", blockState())
                 .executes(ctx -> consume(getBlockState(ctx, "blockstate")))))
             .then(literal("columnpos").then(argument("columnpos", columnPos())
                 .executes(ctx -> consume(getColumnPos(ctx, "columnpos")))))
@@ -106,11 +126,11 @@ public class ClientArguments implements ClientModInitializer {
                 .executes(ctx -> consume(getHexColor(ctx, "hexcolor")))))
             .then(literal("identifier").then(argument("identifier", id())
                 .executes(ctx -> consume(getId(ctx, "identifier")))))
-            .then(literal("itempredicate").then(argument("itempredicate", itemPredicate(registryAccess))
+            .then(literal("itempredicate").then(argument("itempredicate", itemPredicate())
                 .executes(ctx -> consume(getItemStackPredicate(ctx, "itempredicate")))))
             .then(literal("itemslot").then(argument("itemslot", itemSlot())
                 .executes(ctx -> consume(getItemSlot(ctx, "itemslot")))))
-            .then(literal("itemstack").then(argument("itemstack", itemStack(registryAccess))
+            .then(literal("itemstack").then(argument("itemstack", itemStack())
                 .executes(ctx -> consume(getItemStackArgument(ctx, "itemstack")))))
             .then(literal("message").then(argument("message", message())
                 .executes(ctx -> consume(getMessage(ctx, "message")))))
@@ -126,19 +146,23 @@ public class ClientArguments implements ClientModInitializer {
                 .executes(ctx -> consume(Floats.getRangeArgument(ctx, "floatrange")))))
             .then(literal("operation").then(argument("operation", operation())
                 .executes(ctx -> consume(getOperation(ctx, "operation")))))
-            .then(literal("particleeffect").then(argument("particleeffect", particle(registryAccess))
+            .then(literal("patternstring").then(argument("patternstring", patternString(Pattern.compile("[a-z]+")))
+                .executes(ctx -> consume(getPatternString(ctx, "patternstring")))))
+            .then(literal("particleeffect").then(argument("particleeffect", particle())
                 .executes(ctx -> consume(getParticle(ctx, "particleeffect")))))
-            .then(literal("resourceholder").then(argument("resourceholder", lootTable(registryAccess))
+            .then(literal("resourceholder").then(argument("resourceholder", lootTable(LootContextParamSets.CHEST))
                 .executes(ctx -> consume(getLootTable(ctx, "resourceholder")))))
-            .then(literal("resourceholderpredicate").then(argument("resourceholderpredicate", resourceOrTag(registryAccess, Registries.BIOME))
+            .then(literal("dialog").then(argument("dialog", dialog())
+                .executes(ctx -> consume(getDialog(ctx, "dialog")))))
+            .then(literal("feature").then(argument("feature", feature())
+                .executes(ctx -> consume(getFeature(ctx, "feature")))))
+            .then(literal("resourceholderpredicate").then(argument("resourceholderpredicate", resourceOrTag(Registries.BIOME))
                 .executes(ctx -> consume(getResourceOrTag(ctx, "resourceholderpredicate", Registries.BIOME)))))
-            .then(literal("resourceholderreference").then(argument("resourceholderreference", resource(registryAccess, Registries.ENCHANTMENT))
+            .then(literal("resourceholderreference").then(argument("resourceholderreference", resource(Registries.ENCHANTMENT))
                 .executes(ctx -> consume(getEnchantment(ctx, "resourceholderreference")))))
-            .then(literal("resourcekey").then(argument("resourcekey", key(Registries.STRUCTURE))
-                .executes(ctx -> consume(getKey(ctx, "resourcekey", Registries.STRUCTURE, STRUCTURE_INVALID_EXCEPTION)))))
-            .then(literal("resourceortag").then(argument("resourceortag", resourceOrTag(Registries.STRUCTURE))
-                .executes(ctx -> consume(getResourceOrTag(ctx, "resourceortag", Registries.STRUCTURE, STRUCTURE_INVALID_EXCEPTION)))))
-            .then(literal("resourceselector").then(argument("resourceselector", resourceSelector(registryAccess, Registries.ITEM))
+            .then(literal("resourcestructure").then(argument("resourcestructure", resource(Registries.STRUCTURE))
+                .executes(ctx -> consume(getStructure(ctx, "resourcestructure")))))
+            .then(literal("resourceselector").then(argument("resourceselector", resourceSelector(Registries.ITEM))
                 .executes(ctx -> consume(getSelectedResources(ctx, "resourceselector", Registries.ITEM)))))
             .then(literal("rotation").then(argument("rotation", rotation())
                 .executes(ctx -> consume(getRotation(ctx, "rotation")))))
@@ -152,9 +176,9 @@ public class ClientArguments implements ClientModInitializer {
                 .executes(ctx -> consume(getScoreHolder(ctx, "scoreholder")))))
             .then(literal("slotrange").then(argument("slotrange", slots())
                 .executes(ctx -> consume(getSlots(ctx, "slotrange")))))
-            .then(literal("slotsource").then(argument("slotsource", slotSource(registryAccess))
+            .then(literal("slotsource").then(argument("slotsource", slotSource(LootContextParamSets.COMMAND_SLOT_SOURCE))
                 .executes(ctx -> consume(getSlotSource(ctx, "slotsource")))))
-            .then(literal("style").then(argument("style", style(registryAccess))
+            .then(literal("style").then(argument("style", style())
                 .executes(ctx -> consume(getStyle(ctx, "style")))))
             .then(literal("swinganimation").then(argument("swinganimation", swingAnimationType())
                 .executes(ctx -> consume(getSwingAnimationType(ctx, "swinganimation")))))
@@ -164,7 +188,7 @@ public class ClientArguments implements ClientModInitializer {
                 .executes(ctx -> consume(getTeam(ctx, "team")))))
             .then(literal("teamcolor").then(argument("teamcolor", teamColor())
                 .executes(ctx -> consume(getTeamColor(ctx, "teamcolor")))))
-            .then(literal("component").then(argument("component", component(registryAccess))
+            .then(literal("component").then(argument("component", component())
                 .executes(ctx -> consume(getComponent(ctx, "component")))))
             .then(literal("time").then(argument("time", time())
                 .executes(ctx -> consume(getTime(ctx, "time")))))

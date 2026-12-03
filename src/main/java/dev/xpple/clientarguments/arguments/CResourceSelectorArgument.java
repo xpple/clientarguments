@@ -1,6 +1,5 @@
 package dev.xpple.clientarguments.arguments;
 
-import com.google.gson.JsonObject;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -8,14 +7,12 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import dev.xpple.clientarguments.ClientArguments;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.synchronization.ArgumentTypeInfo;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -25,27 +22,21 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-public class CResourceSelectorArgument<T> implements ArgumentType<Collection<Holder.Reference<T>>> {
+public class CResourceSelectorArgument<T> implements ArgumentType<CResourceSelectorArgument.Result<T>> {
     private static final Collection<String> EXAMPLES = List.of("minecraft:*", "*:asset", "*");
     public static final Dynamic2CommandExceptionType ERROR_NO_MATCHES = new Dynamic2CommandExceptionType(
         (object, object2) -> Component.translatableEscape("argument.resource_selector.not_found", object, object2)
     );
     final ResourceKey<? extends Registry<T>> registryKey;
-    private final HolderLookup<T> registryLookup;
 
-    CResourceSelectorArgument(CommandBuildContext commandBuildContext, ResourceKey<? extends Registry<T>> resourceKey) {
+    private CResourceSelectorArgument(ResourceKey<? extends Registry<T>> resourceKey) {
         this.registryKey = resourceKey;
-        this.registryLookup = commandBuildContext.lookupOrThrow(resourceKey);
     }
 
-    public Collection<Holder.Reference<T>> parse(StringReader stringReader) throws CommandSyntaxException {
-        String string = ensureNamespaced(readPattern(stringReader));
-        List<Holder.Reference<T>> list = this.registryLookup.listElements().filter(reference -> matches(string, reference.key().identifier())).toList();
-        if (list.isEmpty()) {
-            throw ERROR_NO_MATCHES.createWithContext(stringReader, string, this.registryKey.identifier());
-        } else {
-            return list;
-        }
+    @Override
+    public Result<T> parse(StringReader stringReader) throws CommandSyntaxException {
+        String pattern = ensureNamespaced(readPattern(stringReader));
+        return new Result<>(this.registryKey, pattern);
     }
 
     public static <T> Collection<Holder.Reference<T>> parse(StringReader stringReader, HolderLookup<T> holderLookup) {
@@ -75,24 +66,26 @@ public class CResourceSelectorArgument<T> implements ArgumentType<Collection<Hol
         return FilenameUtils.wildcardMatch(resourceLocation.toString(), string);
     }
 
-    public static <T> CResourceSelectorArgument<T> resourceSelector(CommandBuildContext commandBuildContext, ResourceKey<? extends Registry<T>> resourceKey) {
-        return new CResourceSelectorArgument<>(commandBuildContext, resourceKey);
+    public static <T> CResourceSelectorArgument<T> resourceSelector(ResourceKey<? extends Registry<T>> resourceKey) {
+        return new CResourceSelectorArgument<>(resourceKey);
     }
 
     @SuppressWarnings("unchecked")
+    public static <T> Result<T> getSelectedResources(CommandContext<FabricClientCommandSource> commandContext, String string) {
+        return commandContext.getArgument(string, Result.class);
+    }
+
     public static <T> Collection<Holder.Reference<T>> getSelectedResources(
         CommandContext<FabricClientCommandSource> commandContext, String string, ResourceKey<? extends Registry<T>> resourceKey
-    ) {
-        return commandContext.getArgument(string, Collection.class);
+    ) throws CommandSyntaxException {
+        Result<T> result = getSelectedResources(commandContext, string);
+        return result.selectFromRegistry(commandContext.getSource().holderLookups());
     }
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> commandContext, SuggestionsBuilder suggestionsBuilder) {
-        return commandContext.getSource() instanceof SharedSuggestionProvider sharedSuggestionProvider
-            ? sharedSuggestionProvider.suggestRegistryElements(
-            this.registryKey, SharedSuggestionProvider.ElementSuggestionType.ELEMENTS, suggestionsBuilder, commandContext, _ -> true
-        )
-            : SharedSuggestionProvider.suggest(this.registryLookup.listElementIds().map(ResourceKey::identifier).map(Identifier::toString), suggestionsBuilder);
+        SuggestionContext suggestionContext = ClientArguments.toSuggestionContext(commandContext.getSource());
+        return suggestionContext.suggestRegistryElements(commandContext, this.registryKey, SuggestionContext.ElementSuggestionType.ELEMENTS, suggestionsBuilder);
     }
 
     @Override
@@ -100,38 +93,24 @@ public class CResourceSelectorArgument<T> implements ArgumentType<Collection<Hol
         return EXAMPLES;
     }
 
-    public static class Info<T> implements ArgumentTypeInfo<CResourceSelectorArgument<T>, CResourceSelectorArgument.Info<T>.Template> {
-        public void serializeToNetwork(CResourceSelectorArgument.Info<T>.Template template, FriendlyByteBuf friendlyByteBuf) {
-            friendlyByteBuf.writeResourceKey(template.registryKey);
+    public static class Result<T> {
+        private final ResourceKey<? extends Registry<? extends T>> registryKey;
+        private final String pattern;
+
+        public Result(final ResourceKey<? extends Registry<? extends T>> registryKey, final String pattern) {
+            this.registryKey = registryKey;
+            this.pattern = pattern;
         }
 
-        public CResourceSelectorArgument.Info<T>.Template deserializeFromNetwork(FriendlyByteBuf friendlyByteBuf) {
-            return new Template(friendlyByteBuf.readRegistryKey());
-        }
-
-        public void serializeToJson(CResourceSelectorArgument.Info<T>.Template template, JsonObject jsonObject) {
-            jsonObject.addProperty("registry", template.registryKey.identifier().toString());
-        }
-
-        public CResourceSelectorArgument.Info<T>.Template unpack(CResourceSelectorArgument<T> resourceSelectorArgument) {
-            return new Template(resourceSelectorArgument.registryKey);
-        }
-
-        public final class Template implements ArgumentTypeInfo.Template<CResourceSelectorArgument<T>> {
-            final ResourceKey<? extends Registry<T>> registryKey;
-
-            Template(final ResourceKey<? extends Registry<T>> resourceKey) {
-                this.registryKey = resourceKey;
+        public Collection<Holder.Reference<T>> selectFromRegistry(final HolderLookup.Provider registries) throws CommandSyntaxException {
+            HolderLookup.RegistryLookup<T> registryLookup = registries.lookupOrThrow(this.registryKey);
+            List<Holder.Reference<T>> results = registryLookup.listElements()
+                .filter(element -> matches(this.pattern, element.key().identifier()))
+                .toList();
+            if (results.isEmpty()) {
+                throw ERROR_NO_MATCHES.create(this.pattern, this.registryKey.identifier());
             }
-
-            public CResourceSelectorArgument<T> instantiate(CommandBuildContext commandBuildContext) {
-                return new CResourceSelectorArgument<>(commandBuildContext, this.registryKey);
-            }
-
-            @Override
-            public ArgumentTypeInfo<CResourceSelectorArgument<T>, ?> type() {
-                return CResourceSelectorArgument.Info.this;
-            }
+            return results;
         }
     }
 }

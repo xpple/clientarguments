@@ -6,12 +6,17 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import dev.xpple.clientarguments.ClientArguments;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandBox;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.arguments.ValidationWrapper;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.util.Util;
+import net.minecraft.util.context.ContextKeySet;
 import net.minecraft.world.inventory.SlotRange;
 import net.minecraft.world.inventory.SlotRanges;
 import net.minecraft.world.item.slot.RangeSlotSource;
@@ -24,69 +29,56 @@ import java.util.concurrent.CompletableFuture;
 
 public class CSlotSourceArgument implements ArgumentType<CSlotSourceArgument.Result> {
     private static final Collection<String> EXAMPLES = Util.join(CResourceOrIdArgument.EXAMPLES, CSlotsArgument.EXAMPLES);
-    private final ArgumentType<Holder<SlotSource>> holderArgument;
+    private final CResourceOrIdArgument.Validated<SlotSource> holderArgument;
 
-    private CSlotSourceArgument(final CommandBuildContext context) {
-        this.holderArgument = new CResourceOrIdArgument<>(context, Registries.SLOT_SOURCE, SlotSources.DIRECT_CODEC);
+    private CSlotSourceArgument(final ContextKeySet contextKeySet) {
+        this.holderArgument = new CResourceOrIdArgument.Validated<>(Registries.SLOT_SOURCE, SlotSources.DIRECT_CODEC, contextKeySet);
     }
 
-    public static CSlotSourceArgument slotSource(final CommandBuildContext context) {
-        return new CSlotSourceArgument(context);
+    public static CSlotSourceArgument slotSource(final ContextKeySet contextKeySet) {
+        return new CSlotSourceArgument(contextKeySet);
     }
 
     public static CSlotSourceArgument.Result getSlotSource(final CommandContext<FabricClientCommandSource> context, final String name) {
         return context.getArgument(name, Result.class);
     }
 
+    @Override
     public CSlotSourceArgument.Result parse(final StringReader reader) throws CommandSyntaxException {
+        return this.parse(reader, CommandBox.grabParseContext());
+    }
+
+    @Override
+    public <S> CSlotSourceArgument.Result parse(final StringReader reader, final S source) throws CommandSyntaxException {
+        ParseContext context = ClientArguments.toParseContext(source);
         int start = reader.getCursor();
         SlotRange slotRange = SlotRanges.tryRead(reader);
         if (slotRange != null) {
-            return new CSlotSourceArgument.LiteralResult(slotRange);
+            ValidationWrapper<SlotSource> value = context.getOrCreateValidationWrapper(Holder.direct(RangeSlotSource.slotRange(slotRange)), this.holderArgument.contextKeySet());
+            return new CSlotSourceArgument.Result(value, Optional.of(slotRange));
         }
 
         reader.setCursor(start);
-        return new CSlotSourceArgument.HolderResult(this.holderArgument.parse(reader));
+        return new CSlotSourceArgument.Result(this.holderArgument.parse(reader, context), Optional.empty());
     }
 
-    public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> contextBuilder, final SuggestionsBuilder builder) {
+    @Override
+    public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
+        ClientArguments.toSuggestionContext(context.getSource());
         SuggestionsBuilder sub = builder.restart();
-        SharedSuggestionProvider.suggest(SlotRanges.allNames(), sub);
+        SuggestionContext.suggest(SlotRanges.allNames(), sub);
         builder.add(sub);
-        return this.holderArgument.listSuggestions(contextBuilder, builder);
+        return this.holderArgument.listSuggestions(context, builder);
     }
 
+    @Override
     public Collection<String> getExamples() {
         return EXAMPLES;
     }
 
-    public record HolderResult(Holder<SlotSource> holder) implements CSlotSourceArgument.Result {
-        @Override
-        public SlotSource value() {
-            return this.holder.value();
-        }
-
-        @Override
+    public record Result(ValidationWrapper<SlotSource> value, Optional<SlotRange> originalSlotRange) {
         public Optional<String> name() {
-            return this.holder.getRegisteredNameIfPresent();
+            return this.originalSlotRange.isPresent() ? this.originalSlotRange.map(StringRepresentable::getSerializedName) : this.value.getRegisteredNameIfPresent();
         }
-    }
-
-    public record LiteralResult(SlotRange slotRange) implements CSlotSourceArgument.Result {
-        @Override
-        public SlotSource value() {
-            return RangeSlotSource.slotRange(this.slotRange);
-        }
-
-        @Override
-        public Optional<String> name() {
-            return Optional.of(this.slotRange.getSerializedName());
-        }
-    }
-
-    public sealed interface Result permits CSlotSourceArgument.HolderResult, CSlotSourceArgument.LiteralResult {
-        SlotSource value();
-
-        Optional<String> name();
     }
 }

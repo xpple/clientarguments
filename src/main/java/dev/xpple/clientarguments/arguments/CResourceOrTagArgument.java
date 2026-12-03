@@ -9,11 +9,12 @@ import com.mojang.brigadier.exceptions.Dynamic3CommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.datafixers.util.Either;
+import dev.xpple.clientarguments.ClientArguments;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandBox;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
@@ -31,16 +32,14 @@ public class CResourceOrTagArgument<T> implements ArgumentType<CResourceOrTagArg
     private static final Collection<String> EXAMPLES = Arrays.asList("foo", "foo:bar", "012", "#skeletons", "#minecraft:skeletons");
     private static final Dynamic2CommandExceptionType NOT_FOUND_EXCEPTION = new Dynamic2CommandExceptionType((tag, type) -> Component.translatableEscape("argument.resource_tag.not_found", tag, type));
     private static final Dynamic3CommandExceptionType WRONG_TYPE_EXCEPTION = new Dynamic3CommandExceptionType((tag, type, expectedType) -> Component.translatableEscape("argument.resource_tag.invalid_type", tag, type, expectedType));
-    private final HolderLookup<T> holderLookup;
     final ResourceKey<? extends Registry<T>> registryRef;
 
-    public CResourceOrTagArgument(CommandBuildContext buildContext, ResourceKey<? extends Registry<T>> registryRef) {
+    public CResourceOrTagArgument(ResourceKey<? extends Registry<T>> registryRef) {
         this.registryRef = registryRef;
-        this.holderLookup = buildContext.lookupOrThrow(registryRef);
     }
 
-    public static <T> CResourceOrTagArgument<T> resourceOrTag(CommandBuildContext buildContext, ResourceKey<? extends Registry<T>> registryRef) {
-        return new CResourceOrTagArgument<>(buildContext, registryRef);
+    public static <T> CResourceOrTagArgument<T> resourceOrTag(ResourceKey<? extends Registry<T>> registryRef) {
+        return new CResourceOrTagArgument<>(registryRef);
     }
 
     public static <T> Result<T> getResourceOrTag(final CommandContext<FabricClientCommandSource> context, final String name, final ResourceKey<Registry<T>> registryRef) throws CommandSyntaxException {
@@ -57,6 +56,12 @@ public class CResourceOrTagArgument<T> implements ArgumentType<CResourceOrTagArg
 
     @Override
     public Result<T> parse(final StringReader stringReader) throws CommandSyntaxException {
+        return this.parse(stringReader, CommandBox.grabParseContext());
+    }
+
+    @Override
+    public <S> Result<T> parse(final StringReader stringReader, final S source) throws CommandSyntaxException {
+        ParseContext context = ClientArguments.toParseContext(source);
         if (stringReader.canRead() && stringReader.peek() == CEntitySelectorParser.SYNTAX_TAG) {
             int i = stringReader.getCursor();
 
@@ -64,7 +69,7 @@ public class CResourceOrTagArgument<T> implements ArgumentType<CResourceOrTagArg
                 stringReader.skip();
                 Identifier id = Identifier.read(stringReader);
                 TagKey<T> tagKey = TagKey.create(this.registryRef, id);
-                HolderSet.Named<T> named = this.holderLookup
+                HolderSet.Named<T> named = context.holderGetters()
                     .get(tagKey)
                     .orElseThrow(() -> NOT_FOUND_EXCEPTION.createWithContext(stringReader, id, this.registryRef.identifier()));
                 return new TagBased<>(named);
@@ -75,7 +80,7 @@ public class CResourceOrTagArgument<T> implements ArgumentType<CResourceOrTagArg
         } else {
             Identifier id = Identifier.read(stringReader);
             ResourceKey<T> resourceKey = ResourceKey.create(this.registryRef, id);
-            Holder.Reference<T> reference = this.holderLookup
+            Holder.Reference<T> reference = context.holderGetters()
                 .get(resourceKey)
                 .orElseThrow(() -> CResourceArgument.NOT_FOUND_EXCEPTION.createWithContext(stringReader, id, this.registryRef.identifier()));
             return new EntryBased<>(reference);
@@ -84,8 +89,8 @@ public class CResourceOrTagArgument<T> implements ArgumentType<CResourceOrTagArg
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        SharedSuggestionProvider.suggestResource(this.holderLookup.listTagIds().map(TagKey::location), builder, "#");
-        return SharedSuggestionProvider.suggestResource(this.holderLookup.listElementIds().map(ResourceKey::identifier), builder);
+        SuggestionContext suggestionContext = ClientArguments.toSuggestionContext(context.getSource());
+        return suggestionContext.suggestRegistryElements(context, this.registryRef, SuggestionContext.ElementSuggestionType.ALL, builder);
     }
 
     @Override

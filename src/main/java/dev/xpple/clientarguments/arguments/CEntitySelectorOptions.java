@@ -14,7 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -46,21 +46,21 @@ import java.util.function.Predicate;
 
 public class CEntitySelectorOptions {
     private static final Logger LOGGER = LogUtils.getLogger();
-	private static final Map<String, SelectorOption> OPTIONS = Maps.newHashMap();
-	public static final DynamicCommandExceptionType UNKNOWN_OPTION_EXCEPTION = new DynamicCommandExceptionType(option -> Component.translatableEscape("argument.entity.options.unknown", option));
-	public static final DynamicCommandExceptionType INAPPLICABLE_OPTION_EXCEPTION = new DynamicCommandExceptionType(option -> Component.translatableEscape("argument.entity.options.inapplicable", option));
-	public static final SimpleCommandExceptionType NEGATIVE_DISTANCE_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.entity.options.distance.negative"));
-	public static final SimpleCommandExceptionType NEGATIVE_LEVEL_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.entity.options.level.negative"));
-	public static final SimpleCommandExceptionType TOO_SMALL_LEVEL_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.entity.options.limit.toosmall"));
-	public static final DynamicCommandExceptionType IRREVERSIBLE_SORT_EXCEPTION = new DynamicCommandExceptionType(sortType -> Component.translatableEscape("argument.entity.options.sort.irreversible", sortType));
-	public static final DynamicCommandExceptionType INVALID_MODE_EXCEPTION = new DynamicCommandExceptionType(gameMode -> Component.translatableEscape("argument.entity.options.mode.invalid", gameMode));
-	public static final DynamicCommandExceptionType INVALID_TYPE_EXCEPTION = new DynamicCommandExceptionType(entity -> Component.translatableEscape("argument.entity.options.type.invalid", entity));
+    private static final Map<String, SelectorOption> OPTIONS = Maps.newHashMap();
+    public static final DynamicCommandExceptionType UNKNOWN_OPTION_EXCEPTION = new DynamicCommandExceptionType(option -> Component.translatableEscape("argument.entity.options.unknown", option));
+    public static final DynamicCommandExceptionType INAPPLICABLE_OPTION_EXCEPTION = new DynamicCommandExceptionType(option -> Component.translatableEscape("argument.entity.options.inapplicable", option));
+    public static final SimpleCommandExceptionType NEGATIVE_DISTANCE_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.entity.options.distance.negative"));
+    public static final SimpleCommandExceptionType NEGATIVE_LEVEL_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.entity.options.level.negative"));
+    public static final SimpleCommandExceptionType TOO_SMALL_LEVEL_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("argument.entity.options.limit.toosmall"));
+    public static final DynamicCommandExceptionType IRREVERSIBLE_SORT_EXCEPTION = new DynamicCommandExceptionType(sortType -> Component.translatableEscape("argument.entity.options.sort.irreversible", sortType));
+    public static final DynamicCommandExceptionType INVALID_MODE_EXCEPTION = new DynamicCommandExceptionType(gameMode -> Component.translatableEscape("argument.entity.options.mode.invalid", gameMode));
+    public static final DynamicCommandExceptionType INVALID_TYPE_EXCEPTION = new DynamicCommandExceptionType(entity -> Component.translatableEscape("argument.entity.options.type.invalid", entity));
 
-	private static void putOption(String id, SelectorHandler handler, Predicate<CEntitySelectorParser> condition, Component description) {
-		OPTIONS.put(id, new SelectorOption(handler, condition, description));
-	}
+    private static void putOption(String id, SelectorHandler handler, Predicate<CEntitySelectorParser> condition, Component description) {
+        OPTIONS.put(id, new SelectorOption(handler, condition, description));
+    }
 
-	public static void register() {
+    public static void register() {
         if (!OPTIONS.isEmpty()) {
             return;
         }
@@ -72,13 +72,13 @@ public class CEntitySelectorOptions {
                 reader.getReader().setCursor(cursor);
                 throw INAPPLICABLE_OPTION_EXCEPTION.createWithContext(reader.getReader(), "name");
             }
-			if (bl) {
-				reader.setHasNameNotEquals(true);
-			} else {
-				reader.setHasNameEquals(true);
-			}
+            if (bl) {
+                reader.setHasNameNotEquals(true);
+            } else {
+                reader.setHasNameEquals(true);
+            }
 
-			reader.addPredicate(entity -> entity.getName().getString().equals(string) != bl);
+            reader.addPredicate(entity -> entity.getName().getString().equals(string) != bl);
         }, reader -> !reader.hasNameEquals(), Component.translatable("argument.entity.options.name.description"));
         putOption("distance", reader -> {
             int cursor = reader.getReader().getCursor();
@@ -116,24 +116,24 @@ public class CEntitySelectorOptions {
                 reader.getReader().setCursor(cursor);
                 throw TOO_SMALL_LEVEL_EXCEPTION.createWithContext(reader.getReader());
             }
-			reader.setMaxResults(j);
-			reader.setLimited(true);
+            reader.setMaxResults(j);
+            reader.setLimited(true);
         }, reader -> !reader.isCurrentEntity() && !reader.isLimited(), Component.translatable("argument.entity.options.limit.description"));
         putOption("sort", reader -> {
             int cursor = reader.getReader().getCursor();
             String string = reader.getReader().readUnquotedString();
-            reader.setSuggestions((builder, consumer) -> SharedSuggestionProvider.suggest(Arrays.asList("nearest", "furthest", "random", "arbitrary"), builder));
+            reader.setSuggestions((builder, consumer) -> SuggestionContext.suggest(Arrays.asList("nearest", "furthest", "random", "arbitrary"), builder));
 
             reader.setOrder(switch (string) {
-				case "nearest" -> CEntitySelectorParser.ORDER_NEAREST;
-				case "furthest" -> CEntitySelectorParser.ORDER_FURTHEST;
-				case "random" -> CEntitySelectorParser.ORDER_RANDOM;
-				case "arbitrary" -> CEntitySelector.ORDER_ARBITRARY;
-				default -> {
-					reader.getReader().setCursor(cursor);
-					throw IRREVERSIBLE_SORT_EXCEPTION.createWithContext(reader.getReader(), string);
-				}
-			});
+                case "nearest" -> CEntitySelectorParser.ORDER_NEAREST;
+                case "furthest" -> CEntitySelectorParser.ORDER_FURTHEST;
+                case "random" -> CEntitySelectorParser.ORDER_RANDOM;
+                case "arbitrary" -> CEntitySelector.ORDER_ARBITRARY;
+                default -> {
+                    reader.getReader().setCursor(cursor);
+                    throw IRREVERSIBLE_SORT_EXCEPTION.createWithContext(reader.getReader(), string);
+                }
+            });
             reader.setSorted(true);
         }, reader -> !reader.isCurrentEntity() && !reader.isSorted(), Component.translatable("argument.entity.options.sort.description"));
         putOption("gamemode", reader -> {
@@ -170,17 +170,17 @@ public class CEntitySelectorOptions {
                 reader.getReader().setCursor(cursor);
                 throw INAPPLICABLE_OPTION_EXCEPTION.createWithContext(reader.getReader(), "gamemode");
             }
-			String string = reader.getReader().readUnquotedString();
-			GameType gameType = GameType.byName(string, null);
-			if (gameType == null) {
-				reader.getReader().setCursor(cursor);
-				throw INVALID_MODE_EXCEPTION.createWithContext(reader.getReader(), string);
-			}
-			reader.setIncludesEntities(false);
-			reader.addPredicate(entity -> {
-				if (!(entity instanceof AbstractClientPlayer abstractClientPlayerEntity)) {
-					return false;
-				}
+            String string = reader.getReader().readUnquotedString();
+            GameType gameType = GameType.byName(string, null);
+            if (gameType == null) {
+                reader.getReader().setCursor(cursor);
+                throw INVALID_MODE_EXCEPTION.createWithContext(reader.getReader(), string);
+            }
+            reader.setIncludesEntities(false);
+            reader.addPredicate(entity -> {
+                if (!(entity instanceof AbstractClientPlayer abstractClientPlayerEntity)) {
+                    return false;
+                }
                 LocalPlayer thePlayer = Minecraft.getInstance().player;
                 if (thePlayer == null) {
                     return false;
@@ -191,12 +191,12 @@ public class CEntitySelectorOptions {
                 }
                 GameType gameType2 = playerListEntry.getGameMode();
                 return bl == (gameType2 != gameType);
-			});
-			if (bl) {
-				reader.setHasGamemodeNotEquals(true);
-			} else {
-				reader.setHasGamemodeEquals(true);
-			}
+            });
+            if (bl) {
+                reader.setHasGamemodeNotEquals(true);
+            } else {
+                reader.setHasGamemodeEquals(true);
+            }
         }, reader -> !reader.hasGamemodeEquals(), Component.translatable("argument.entity.options.gamemode.description"));
         putOption("team", reader -> {
             boolean bl = reader.shouldInvertValue();
@@ -205,9 +205,9 @@ public class CEntitySelectorOptions {
                 if (!(entity instanceof LivingEntity)) {
                     return false;
                 }
-				Team team = entity.getTeam();
-				String string2 = team == null ? "" : team.getName();
-				return string2.equals(string) != bl;
+                Team team = entity.getTeam();
+                String string2 = team == null ? "" : team.getName();
+                return string2.equals(string) != bl;
             });
             if (bl) {
                 reader.setHasTeamNotEquals(true);
@@ -217,11 +217,11 @@ public class CEntitySelectorOptions {
         }, reader -> !reader.hasTeamEquals(), Component.translatable("argument.entity.options.team.description"));
         putOption("type", reader -> {
             reader.setSuggestions((builder, consumer) -> {
-                SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), builder, String.valueOf(CEntitySelectorParser.SYNTAX_NOT));
-                SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.getTags().map(named -> named.key().location()), builder, "!#");
+                SuggestionContext.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), builder, String.valueOf(CEntitySelectorParser.SYNTAX_NOT));
+                SuggestionContext.suggestResource(BuiltInRegistries.ENTITY_TYPE.getTags().map(named -> named.key().location()), builder, "!#");
                 if (!reader.isTypeLimitedInversely()) {
-                    SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), builder);
-                    SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.getTags().map(named -> named.key().location()), builder, String.valueOf(CEntitySelectorParser.SYNTAX_TAG));
+                    SuggestionContext.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), builder);
+                    SuggestionContext.suggestResource(BuiltInRegistries.ENTITY_TYPE.getTags().map(named -> named.key().location()), builder, String.valueOf(CEntitySelectorParser.SYNTAX_TAG));
                 }
 
                 return builder.buildFuture();
@@ -232,28 +232,28 @@ public class CEntitySelectorOptions {
                 reader.getReader().setCursor(cursor);
                 throw INAPPLICABLE_OPTION_EXCEPTION.createWithContext(reader.getReader(), "type");
             }
-			if (bl) {
-				reader.setTypeLimitedInversely();
-			}
+            if (bl) {
+                reader.setTypeLimitedInversely();
+            }
 
-			if (reader.isTag()) {
-				TagKey<EntityType<?>> tagKey = TagKey.create(Registries.ENTITY_TYPE, Identifier.read(reader.getReader()));
-				reader.addPredicate(entity -> entity.is(tagKey) != bl);
-			} else {
-				Identifier resourceLocation = Identifier.read(reader.getReader());
-				EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(resourceLocation).orElseThrow(() -> {
-					reader.getReader().setCursor(cursor);
-					return INVALID_TYPE_EXCEPTION.createWithContext(reader.getReader(), resourceLocation.toString());
-				});
-				if (Objects.equals(EntityTypes.PLAYER, entityType) && !bl) {
-					reader.setIncludesEntities(false);
-				}
+            if (reader.isTag()) {
+                TagKey<EntityType<?>> tagKey = TagKey.create(Registries.ENTITY_TYPE, Identifier.read(reader.getReader()));
+                reader.addPredicate(entity -> entity.is(tagKey) != bl);
+            } else {
+                Identifier resourceLocation = Identifier.read(reader.getReader());
+                EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(resourceLocation).orElseThrow(() -> {
+                    reader.getReader().setCursor(cursor);
+                    return INVALID_TYPE_EXCEPTION.createWithContext(reader.getReader(), resourceLocation.toString());
+                });
+                if (Objects.equals(EntityTypes.PLAYER, entityType) && !bl) {
+                    reader.setIncludesEntities(false);
+                }
 
-				reader.addPredicate(entity -> Objects.equals(entityType, entity.getType()) != bl);
-				if (!bl) {
-					reader.limitToType(entityType);
-				}
-			}
+                reader.addPredicate(entity -> Objects.equals(entityType, entity.getType()) != bl);
+                if (!bl) {
+                    reader.limitToType(entityType);
+                }
+            }
         }, reader -> !reader.isTypeLimited(), Component.translatable("argument.entity.options.type.description"));
         putOption("tag", reader -> {
             boolean bl = reader.shouldInvertValue();
@@ -402,32 +402,32 @@ public class CEntitySelectorOptions {
         putOption("predicate", reader -> reader.addPredicate(entity -> false), reader -> true, Component.translatable("argument.entity.options.predicate.description"));
     }
 
-	public static SelectorHandler getHandler(CEntitySelectorParser reader, String option, int restoreCursor) throws CommandSyntaxException {
-		SelectorOption selectorOption = OPTIONS.get(option);
-		if (selectorOption != null) {
-			if (selectorOption.condition.test(reader)) {
-				return selectorOption.handler;
-			}
-			throw INAPPLICABLE_OPTION_EXCEPTION.createWithContext(reader.getReader(), option);
-		}
-		reader.getReader().setCursor(restoreCursor);
-		throw UNKNOWN_OPTION_EXCEPTION.createWithContext(reader.getReader(), option);
-	}
+    public static SelectorHandler getHandler(CEntitySelectorParser reader, String option, int restoreCursor) throws CommandSyntaxException {
+        SelectorOption selectorOption = OPTIONS.get(option);
+        if (selectorOption != null) {
+            if (selectorOption.condition.test(reader)) {
+                return selectorOption.handler;
+            }
+            throw INAPPLICABLE_OPTION_EXCEPTION.createWithContext(reader.getReader(), option);
+        }
+        reader.getReader().setCursor(restoreCursor);
+        throw UNKNOWN_OPTION_EXCEPTION.createWithContext(reader.getReader(), option);
+    }
 
-	public static void suggestOptions(CEntitySelectorParser reader, SuggestionsBuilder suggestionBuilder) {
-		String string = suggestionBuilder.getRemaining().toLowerCase(Locale.ROOT);
+    public static void suggestOptions(CEntitySelectorParser reader, SuggestionsBuilder suggestionBuilder) {
+        String string = suggestionBuilder.getRemaining().toLowerCase(Locale.ROOT);
 
-		for (Map.Entry<String, SelectorOption> entry : OPTIONS.entrySet()) {
-			if (entry.getValue().condition.test(reader) && entry.getKey().toLowerCase(Locale.ROOT).startsWith(string)) {
-				suggestionBuilder.suggest(entry.getKey() + "=", entry.getValue().description);
-			}
-		}
-	}
+        for (Map.Entry<String, SelectorOption> entry : OPTIONS.entrySet()) {
+            if (entry.getValue().condition.test(reader) && entry.getKey().toLowerCase(Locale.ROOT).startsWith(string)) {
+                suggestionBuilder.suggest(entry.getKey() + "=", entry.getValue().description);
+            }
+        }
+    }
 
-	public interface SelectorHandler {
-		void handle(CEntitySelectorParser reader) throws CommandSyntaxException;
-	}
+    public interface SelectorHandler {
+        void handle(CEntitySelectorParser reader) throws CommandSyntaxException;
+    }
 
-	record SelectorOption(SelectorHandler handler, Predicate<CEntitySelectorParser> condition, Component description) {
-	}
+    record SelectorOption(SelectorHandler handler, Predicate<CEntitySelectorParser> condition, Component description) {
+    }
 }

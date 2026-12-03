@@ -11,7 +11,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 import java.util.Arrays;
@@ -74,7 +74,7 @@ public class CTimeArgument implements ArgumentType<Integer> {
             return builder.buildFuture();
         }
 
-        return SharedSuggestionProvider.suggest(UNITS.keySet(), builder.createOffset(builder.getStart() + stringReader.getCursor()));
+        return SuggestionContext.suggest(UNITS.keySet(), builder.createOffset(builder.getStart() + stringReader.getCursor()));
     }
 
     @Override

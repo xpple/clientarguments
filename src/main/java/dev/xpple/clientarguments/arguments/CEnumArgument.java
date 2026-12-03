@@ -11,7 +11,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 
@@ -47,7 +47,7 @@ public class CEnumArgument<T extends Enum<T> & StringRepresentable> implements A
     }
 
     public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
-        return SharedSuggestionProvider.suggest(Arrays.stream(this.valuesSupplier.get()).map(StringRepresentable::getSerializedName).map(this::transformValueName).collect(Collectors.toList()), builder);
+        return SuggestionContext.suggest(Arrays.stream(this.valuesSupplier.get()).map(StringRepresentable::getSerializedName).map(this::transformValueName).collect(Collectors.toList()), builder);
     }
 
     public Collection<String> getExamples() {
