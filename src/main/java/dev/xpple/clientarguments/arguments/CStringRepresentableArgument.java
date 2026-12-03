@@ -21,24 +21,23 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-public class CEnumArgument<T extends Enum<T> & StringRepresentable> implements ArgumentType<T> {
-
+public class CStringRepresentableArgument<T extends StringRepresentable> implements ArgumentType<T> {
     private static final DynamicCommandExceptionType INVALID_ENUM_EXCEPTION = new DynamicCommandExceptionType((value) -> Component.translatable("argument.enum.invalid", value));
     private final Codec<T> codec;
     private final Supplier<T[]> valuesSupplier;
 
-    private CEnumArgument(Codec<T> codec, Supplier<T[]> valuesSupplier) {
+    protected CStringRepresentableArgument(Codec<T> codec, Supplier<T[]> valuesSupplier) {
         this.codec = codec;
         this.valuesSupplier = valuesSupplier;
     }
 
-    public static <T extends Enum<T> & StringRepresentable> CEnumArgument<T> enumArg(Class<T> enumClass) {
-        return new CEnumArgument<>(StringRepresentable.fromEnum(enumClass::getEnumConstants), enumClass::getEnumConstants);
+    public static <T extends Enum<T> & StringRepresentable> CStringRepresentableArgument<T> enumArg(Class<T> enumClass) {
+        return new CStringRepresentableArgument<>(StringRepresentable.fromEnum(enumClass::getEnumConstants), enumClass::getEnumConstants);
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends Enum<T> & StringRepresentable> T getEnum(CommandContext<FabricClientCommandSource> context, String name) {
-        return (T) context.getArgument(name, Enum.class);
+    public static <T extends StringRepresentable> T getStringRepresentable(CommandContext<FabricClientCommandSource> context, String name) {
+        return (T) context.getArgument(name, StringRepresentable.class);
     }
 
     public T parse(final StringReader stringReader) throws CommandSyntaxException {

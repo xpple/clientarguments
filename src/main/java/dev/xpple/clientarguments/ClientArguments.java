@@ -28,7 +28,6 @@ import static dev.xpple.clientarguments.arguments.CCompoundTagArgument.*;
 import static dev.xpple.clientarguments.arguments.CDimensionArgument.*;
 import static dev.xpple.clientarguments.arguments.CEntityAnchorArgument.*;
 import static dev.xpple.clientarguments.arguments.CEntityArgument.*;
-import static dev.xpple.clientarguments.arguments.CEnumArgument.*;
 import static dev.xpple.clientarguments.arguments.CGameProfileArgument.*;
 import static dev.xpple.clientarguments.arguments.CHexColorArgument.*;
 import static dev.xpple.clientarguments.arguments.CIdentifierArgument.*;
@@ -40,8 +39,8 @@ import static dev.xpple.clientarguments.arguments.CNbtTagArgument.*;
 import static dev.xpple.clientarguments.arguments.CObjectiveArgument.*;
 import static dev.xpple.clientarguments.arguments.CObjectiveCriteriaArgument.*;
 import static dev.xpple.clientarguments.arguments.COperationArgument.*;
-import static dev.xpple.clientarguments.arguments.CPatternStringArgument.*;
 import static dev.xpple.clientarguments.arguments.CParticleArgument.*;
+import static dev.xpple.clientarguments.arguments.CPatternStringArgument.*;
 import static dev.xpple.clientarguments.arguments.CRangeArgument.*;
 import static dev.xpple.clientarguments.arguments.CResourceArgument.*;
 import static dev.xpple.clientarguments.arguments.CResourceOrIdArgument.*;
@@ -53,6 +52,7 @@ import static dev.xpple.clientarguments.arguments.CScoreboardSlotArgument.*;
 import static dev.xpple.clientarguments.arguments.CSlotArgument.*;
 import static dev.xpple.clientarguments.arguments.CSlotSourceArgument.*;
 import static dev.xpple.clientarguments.arguments.CSlotsArgument.*;
+import static dev.xpple.clientarguments.arguments.CStringRepresentableArgument.*;
 import static dev.xpple.clientarguments.arguments.CStyleArgument.*;
 import static dev.xpple.clientarguments.arguments.CSwingAnimationArgument.*;
 import static dev.xpple.clientarguments.arguments.CSwizzleArgument.*;
@@ -119,7 +119,7 @@ public class ClientArguments implements ClientModInitializer {
             .then(literal("entity").then(argument("entity", entity())
                 .executes(ctx -> consume(getEntity(ctx, "entity")))))
             .then(literal("enum").then(argument("enum", enumArg(GameType.class))
-                .executes(ctx -> consume(getEnum(ctx, "enum")))))
+                .executes(ctx -> consume(getStringRepresentable(ctx, "enum")))))
             .then(literal("gameprofile").then(argument("gameprofile", gameProfile())
                 .executes(ctx -> consume(getProfileArgument(ctx, "gameprofile")))))
             .then(literal("hexcolor").then(argument("hexcolor", hexColor())
